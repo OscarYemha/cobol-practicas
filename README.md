@@ -15,6 +15,7 @@ Ejercicios que resolví por mi cuenta, a partir de un enunciado.
 | [`plazofijo.cob`](programas/plazofijo.cob) | Simula un plazo fijo con interés compuesto mensual durante 6 meses | `COMPUTE ... ROUNDED`, PIC de edición, control de totales |
 | [`csv.cob`](programas/csv.cob) | Separa un registro con formato CSV, formatea un CUIT y arma el nombre completo | `UNSTRING`, `STRING`, `INSPECT`, referencia por posición |
 | [`clientes.cob`](programas/clientes.cob) | Recorre una cartera de clientes: saldo total, cuentas en rojo, mayor saldo y búsqueda por código | Tablas con `OCCURS`, `SEARCH`, saldos con signo, constantes (nivel 78) |
+| [`reporte.cob`](programas/reporte.cob) | Batch completo: lee un archivo de clientes, valida cada registro, calcula el total de la cartera y escribe un reporte con totales de control | Archivos (`SELECT`, `FD`), `FILE STATUS`, `IS NUMERIC`, `WRITE ... FROM`, líneas de reporte con `FILLER`, cuadre de totales |
 
 ### Ejemplo de salida: `clientes.cob`
 
@@ -45,6 +46,33 @@ Interes total ganado:    $15,969.34
 
 El total de intereses coincide al centavo con el capital final menos el inicial. Una primera versión no cuadraba por un campo sin decimales que truncaba los centavos en cada vuelta; encontrarlo y corregirlo fue parte del ejercicio.
 
+### Ejemplo de salida: `reporte.cob` (batch con validación)
+
+El archivo de entrada [`clientes_prueba.dat`](programas/clientes_prueba.dat) trae **tres registros inválidos a propósito**: un ID con letras, un saldo con letras y una línea vacía. El programa los detecta con `IS NUMERIC` y los descarta en lugar de procesarlos. Sin esa validación, el saldo con letras se sumaría como basura al total; en un mainframe, el job terminaría con un ABEND S0C7.
+
+Salida en la terminal:
+
+```
+Rechazado (registro 00004): [XXXX4Diaz           0000004500-]
+Rechazado (registro 00006): [00006Sosa           00000ABC00+]
+Rechazado (registro 00007): [                               ]
+Proceso terminado. Ver reporte.txt
+```
+
+Archivo `reporte.txt` generado:
+
+```
+ID    CLIENTE                  SALDO
+00001 Perez                 1,500.00
+00002 Gomez                  -320.50
+00003 Lopez                 8,200.75
+00005 Ruiz                  2,300.00
+TOTAL CARTERA              11,680.25
+Leidos:         7  Validos:       4  Rechazados:    3
+```
+
+Los totales de control cuadran: leídos = válidos + rechazados.
+
 ## Lecciones
 
 Programas de práctica de cada tema, en orden:
@@ -73,6 +101,13 @@ sudo apt install gnucobol
 
 cobc -x programas/clientes.cob -o clientes
 ./clientes
+```
+
+`reporte.cob` lee su archivo de entrada desde la carpeta actual, así que se ejecuta desde `programas/`:
+
+```bash
+cd programas
+cobc -x reporte.cob && ./reporte
 ```
 
 Los programas usan el formato fijo tradicional (columnas 8 a 72).
