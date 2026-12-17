@@ -16,6 +16,7 @@ Ejercicios que resolví por mi cuenta, a partir de un enunciado.
 | [`csv.cob`](programas/csv.cob) | Separa un registro con formato CSV, formatea un CUIT y arma el nombre completo | `UNSTRING`, `STRING`, `INSPECT`, referencia por posición |
 | [`clientes.cob`](programas/clientes.cob) | Recorre una cartera de clientes: saldo total, cuentas en rojo, mayor saldo y búsqueda por código | Tablas con `OCCURS`, `SEARCH`, saldos con signo, constantes (nivel 78) |
 | [`reporte.cob`](programas/reporte.cob) | Batch completo: lee un archivo de clientes, valida cada registro, calcula el total de la cartera y escribe un reporte con totales de control | Archivos (`SELECT`, `FD`), `FILE STATUS`, `IS NUMERIC`, `WRITE ... FROM`, líneas de reporte con `FILLER`, cuadre de totales |
+| [`ventas.cob`](programas/ventas.cob) | Corte de control: lee las ventas ordenadas por sucursal, muestra subtotal y cantidad de cada una y el total general; si el archivo viene desordenado, cancela | Corte de control, control de secuencia, `RETURN-CODE`, `FILE STATUS` con nivel 88 |
 
 ### Ejemplo de salida: `clientes.cob`
 
@@ -73,6 +74,72 @@ Leidos:         7  Validos:       4  Rechazados:    3
 
 Los totales de control cuadran: leídos = válidos + rechazados.
 
+### Ejemplo de salida: `ventas.cob` (corte de control)
+
+El programa lee `ventas.dat` desde la carpeta actual. Hay dos archivos de prueba, y cada uno se copia con ese nombre antes de ejecutar:
+
+```bash
+cd programas
+cobc -x ventas.cob
+```
+
+**Caso 1: archivo ordenado** ([`ventas_ok.dat`](programas/ventas_ok.dat))
+
+```bash
+cp ventas_ok.dat ventas.dat
+./ventas; echo "RC=$?"
+```
+
+```
+SUCURSAL 001
+   Perez        100.00
+   Gomez        250.50
+   SUBTOTAL 001:        350.50
+   CANTIDAD VENTAS: 2
+SUCURSAL 002
+   Lopez         50.00
+   Ruiz         125.25
+   Diaz          30.00
+   SUBTOTAL 002:        205.25
+   CANTIDAD VENTAS: 3
+SUCURSAL 003
+   Sosa       1,000.00
+   SUBTOTAL 003:      1,000.00
+   CANTIDAD VENTAS: 1
+TOTAL GENERAL:      1,555.75
+Registros leidos: 00006
+RC=0
+```
+
+**Caso 2: archivo desordenado** ([`ventas_desordenado.dat`](programas/ventas_desordenado.dat)). La última venta es de la sucursal 001, después de la 003:
+
+```bash
+cp ventas_desordenado.dat ventas.dat
+./ventas; echo "RC=$?"
+```
+
+```
+SUCURSAL 001
+   Perez        100.00
+   Gomez        250.50
+   SUBTOTAL 001:        350.50
+   CANTIDAD VENTAS: 2
+SUCURSAL 002
+   Lopez         50.00
+   Ruiz         125.25
+   Diaz          30.00
+   SUBTOTAL 002:        205.25
+   CANTIDAD VENTAS: 3
+SUCURSAL 003
+   Sosa       1,000.00
+ERROR DE SECUENCIA: 001Vega      0001000
+PROCESO CANCELADO: ARCHIVO DESORDENADO
+Registros leidos: 00007
+RC=8
+```
+
+El programa detecta el error de secuencia, no muestra un total general que sería engañoso y termina con `RETURN-CODE` 8. En un mainframe, el JCL puede usar ese código para no ejecutar los pasos siguientes.
+
 ## Lecciones
 
 Programas de práctica de cada tema, en orden:
@@ -88,6 +155,7 @@ Programas de práctica de cada tema, en orden:
 | [`interes.cob`](lecciones/interes.cob) | `COMPUTE`, `ROUNDED`, números con signo y PIC de edición |
 | [`texto.cob`](lecciones/texto.cob) | `STRING`, `UNSTRING`, `INSPECT` y `(inicio:largo)` |
 | [`tablas.cob`](lecciones/tablas.cob) | `OCCURS`, `INDEXED BY` y `SEARCH` |
+| [`cortes.cob`](lecciones/cortes.cob) | Cortes de control: subtotales, último corte, datos ordenados (`SORT` en JCL) y `RETURN-CODE` |
 
 ## Cómo compilar y ejecutar
 
