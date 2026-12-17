@@ -39,6 +39,11 @@
 
        1000-INICIO.
            OPEN INPUT VENTAS
+           IF WS-FS NOT = "00"
+              DISPLAY "Error al abrir VENTAS. FS=" WS-FS
+              MOVE 12 TO RETURN-CODE
+              STOP RUN
+           END-IF
            PERFORM 8000-LEER
            IF NOT FIN-ARCHIVO
               MOVE VTA-SUC TO WS-SUC-ANT

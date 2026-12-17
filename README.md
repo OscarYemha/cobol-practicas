@@ -140,6 +140,20 @@ RC=8
 
 El programa detecta el error de secuencia, no muestra un total general que sería engañoso y termina con `RETURN-CODE` 8. En un mainframe, el JCL puede usar ese código para no ejecutar los pasos siguientes.
 
+**Caso 3: archivo inexistente**
+
+```bash
+rm -f ventas.dat
+./ventas; echo "RC=$?"
+```
+
+```
+Error al abrir VENTAS. FS=35
+RC=12
+```
+
+El programa controla el `FILE STATUS` después del `OPEN`: 35 significa que el archivo no existe. Sin ese control seguiría de largo y quedaría en un bucle infinito, porque la lectura falla sin llegar nunca al fin de archivo.
+
 ## Lecciones
 
 Programas de práctica de cada tema, en orden:

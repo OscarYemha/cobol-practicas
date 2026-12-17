@@ -36,6 +36,13 @@
       * 12 o 16 = error grave. El JCL lo consulta con COND o IF para
       * decidir si corre los pasos que siguen. En Linux se ve con
       * echo $? despues de ejecutar.
+      *
+      * FILE STATUS: al leer de un archivo hay que controlarlo despues
+      * del OPEN. Si el SELECT tiene FILE STATUS, un OPEN fallido no
+      * corta el programa: queda el codigo (35 = no existe) y sigue.
+      * Los READ tambien fallan, pero no por fin de archivo, asi que
+      * AT END no se ejecuta nunca y el bucle de lectura es infinito.
+      * Si no es "00", avisar, poner RETURN-CODE 12 y terminar.
        IDENTIFICATION DIVISION.
        PROGRAM-ID. CORTES.
 
