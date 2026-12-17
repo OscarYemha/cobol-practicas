@@ -154,6 +154,96 @@ RC=12
 
 El programa controla el `FILE STATUS` después del `OPEN`: 35 significa que el archivo no existe. Sin ese control seguiría de largo y quedaría en un bucle infinito, porque la lectura falla sin llegar nunca al fin de archivo.
 
+## Sistema batch de ventas
+
+En [`sistema-ventas/`](sistema-ventas/) hay un mini sistema batch de dos pasos, armado como se haría en un mainframe: un paso valida y ordena, otro hace el corte de control, y un script hace de JCL.
+
+| Archivo | Qué hace |
+|---|---|
+| [`VENTAREG.cpy`](sistema-ventas/VENTAREG.cpy) | Copybook con el registro de ventas (20 bytes: sucursal, vendedor, importe). Lo usan los dos programas con `COPY`, así el registro se define en un solo lugar |
+| [`ordenar.cob`](sistema-ventas/ordenar.cob) | **Paso 1.** Lee `ventas.dat`, descarta los registros con importe no numérico y ordena el resto por sucursal (ascendente) e importe (descendente) con `SORT ... INPUT PROCEDURE ... GIVING`. Escribe `ventas_ord.dat` |
+| [`resumen.cob`](sistema-ventas/resumen.cob) | **Paso 2.** Corte de control por sucursal sobre `ventas_ord.dat`: subtotal, cantidad de ventas y comisiones de cada sucursal, y totales generales. Controla la secuencia |
+| [`calccom.cob`](sistema-ventas/calccom.cob) | Subprograma que calcula la comisión de una venta: 5% si el importe es menor a 100, 8% si es 100 o más. Lo llama `resumen.cob` con `CALL` (importe `BY CONTENT`, comisión `BY REFERENCE`) y vuelve con `GOBACK` |
+| [`job.sh`](sistema-ventas/job.sh) | Simula el JCL: compila, ejecuta los dos pasos en orden, muestra el RC de cada uno y cancela el job si un paso termina con RC mayor a 4 |
+| [`ventas.dat`](sistema-ventas/ventas.dat) | Datos de prueba: 8 ventas desordenadas, una de ellas (Mora) con letras en el importe |
+
+### Flujo
+
+```
+ventas.dat ──► PASO 1: ordenar ──► ventas_ord.dat ──► PASO 2: resumen (+ CALL CALCCOM) ──► reporte en pantalla
+               valida y ordena                        corte de control y comisiones
+```
+
+Si el paso 1 termina con RC mayor a 4, el paso 2 no se ejecuta: es lo que en JCL se hace con `COND` o con `IF/THEN`.
+
+### Convención de return codes
+
+| RC | Significado | Dónde se usa |
+|---|---|---|
+| 0 | Terminó bien | Los dos pasos |
+| 4 | Advertencia: terminó, pero hubo registros rechazados | `ordenar.cob` |
+| 8 | Error: archivo desordenado, el resumen se cancela sin mostrar totales | `resumen.cob` |
+| 12 | Error grave: no se pudo abrir un archivo o falló el `SORT` | Los dos pasos |
+
+El job termina con el RC más alto de los pasos que se ejecutaron.
+
+### Cómo correrlo
+
+```bash
+cd sistema-ventas
+./job.sh; echo "RC del job=$?"
+```
+
+`job.sh` compila los programas (`cobc -x`), así que hace falta GnuCOBOL instalado. Los ejecutables y `ventas_ord.dat` se generan en la misma carpeta.
+
+### Salida real de `job.sh`
+
+**Caso 1: con `ventas.dat`**
+
+```
+=== PASO 1: ORDENAR ===
+Rechazado: 002Mora      00AB000
+Leidos: 00008  Rechazados: 00001
+--- RC paso 1 = 4
+=== PASO 2: RESUMEN ===
+SUCURSAL 001
+   Gomez        250.50   com:    20.04
+   Perez        100.00   com:     8.00
+   Vega          10.00   com:     0.50
+   SUBTOTAL 001:        360.50 (3 ventas)
+   COMISIONES 001:        28.54
+SUCURSAL 002
+   Ruiz         125.25   com:    10.02
+   Lopez         50.00   com:     2.50
+   Diaz          30.00   com:     1.50
+   SUBTOTAL 002:        205.25 (3 ventas)
+   COMISIONES 002:        14.02
+SUCURSAL 003
+   Sosa       1,000.00   com:    80.00
+   SUBTOTAL 003:      1,000.00 (1 ventas)
+   COMISIONES 003:        80.00
+TOTAL VENTAS:          1,565.75
+TOTAL COMISIONES:        122.56
+Registros leidos: 00007
+--- RC paso 2 = 0
+=== FIN DEL JOB: RC MAXIMO = 4 ===
+RC del job=4
+```
+
+El paso 1 rechaza la venta de Mora y termina con RC 4; como es solo una advertencia, el paso 2 se ejecuta. Los totales cuadran: 8 leídos en el paso 1 = 7 procesados en el paso 2 + 1 rechazado. La venta de Vega, que en `ventas.dat` venía al final, aparece en la sucursal 001 porque el `SORT` la ordenó.
+
+**Caso 2: sin `ventas.dat`**
+
+```
+=== PASO 1: ORDENAR ===
+Error al abrir ENTRADA. FS=35
+--- RC paso 1 = 12
+=== JOB CANCELADO EN PASO 1 ===
+RC del job=12
+```
+
+El paso 1 no encuentra el archivo (FS 35), termina con RC 12 y el job se cancela sin ejecutar el resumen.
+
 ## Lecciones
 
 Programas de práctica de cada tema, en orden:
@@ -170,6 +260,8 @@ Programas de práctica de cada tema, en orden:
 | [`texto.cob`](lecciones/texto.cob) | `STRING`, `UNSTRING`, `INSPECT` y `(inicio:largo)` |
 | [`tablas.cob`](lecciones/tablas.cob) | `OCCURS`, `INDEXED BY` y `SEARCH` |
 | [`cortes.cob`](lecciones/cortes.cob) | Cortes de control: subtotales, último corte, datos ordenados (`SORT` en JCL) y `RETURN-CODE` |
+| [`ordenamiento.cob`](lecciones/ordenamiento.cob) | `SORT` en COBOL: `SD`, claves, `USING`/`GIVING`, `INPUT PROCEDURE` con `RELEASE` y `SORT-RETURN` |
+| [`subprogramas.cob`](lecciones/subprogramas.cob) | `COPY`, `CALL`, `LINKAGE SECTION`, `BY REFERENCE` y `BY CONTENT`, `GOBACK` y `STOP RUN` (se compila con `-I ../sistema-ventas`) |
 
 ## Cómo compilar y ejecutar
 
