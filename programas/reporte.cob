@@ -70,11 +70,13 @@
            OPEN INPUT CLIENTES.
            IF WS-FS-CLIENTES NOT = "00"
                DISPLAY "Error al abrir CLIENTES. FS=" WS-FS-CLIENTES
+               MOVE 12 TO RETURN-CODE
                STOP RUN
            END-IF.
            OPEN OUTPUT REPORTE.
            IF WS-FS-REPORTE NOT = "00"
                DISPLAY"Error al abrir REPORTE. FS=" WS-FS-REPORTE
+               MOVE 12 TO RETURN-CODE
                STOP RUN
            END-IF.
            WRITE REG-REPORTE FROM WS-ENCABEZADO.
